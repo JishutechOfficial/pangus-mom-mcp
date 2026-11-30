@@ -1,0 +1,27 @@
+# 本机连接与安全配置（含账号、白名单），永远不提交
+config.json
+mcp_config.json
+.env
+*.local.json
+
+# 日志、执行报告、评测状态
+logs/
+
+# 使用者从自己环境导出的菜单表
+knowledge/menus/menus.json
+knowledge/menus/pda_routes.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 发布扫描的本机黑名单（含真实测试信息，永不提交）
+.release_denylist.txt

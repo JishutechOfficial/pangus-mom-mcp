@@ -1,0 +1,26 @@
+{
+  "id": "SP-<模块>-<序号>",
+  "title": "<场景名称>",
+  "note": "check=true 的步骤只读，可随时跑；写步骤只用带 test_data_prefix 前缀的测试数据。",
+  "vars": {"org": "", "doc": ""},
+  "steps": [
+    {"name": "前置：<检查什么>", "type": "select", "check": true,
+     "table": "<模块>/<表>", "model": "<model_code>", "select_model": "mainlist",
+     "where": {"org_code": "${org}", "<字段>": "${doc}"},
+     "expect": {"min_rows": 1, "field": {"<状态字段>": 1}},
+     "save": {"<变量名>": "rows[0].<字段>"}},
+
+    {"name": "<WEB 动作>", "type": "api", "path": "<模块>/<资源>/<动作>", "envelope": "value",
+     "value": {"org_code": "${org}", "<字段>": "${doc}", "_menu_code_": "<menu_code>"},
+     "expect": {"code": 0, "events": ["EVT_<模块><序号>"]}},
+
+    {"name": "<PDA 动作>", "type": "pda", "path": "<PDA 步骤机接口>", "menu": "<menu_code>",
+     "flow": [{"fields": {"<本步字段>": "${doc}"}}, {"load_table": "<表格组件名>"}, {"resend": {"<确认框字段>": "y"}}],
+     "expect": {"events": ["EVT_<模块><序号>"]}},
+
+    {"name": "回读：<看什么>", "type": "select",
+     "table": "<模块>/<表>", "model": "<model_code>",
+     "where": {"<字段>": "${doc}"},
+     "expect": {"min_rows": 1, "field": {"<状态字段>": 2}}}
+  ]
+}

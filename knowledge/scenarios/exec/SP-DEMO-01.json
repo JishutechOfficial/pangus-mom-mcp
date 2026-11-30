@@ -1,0 +1,19 @@
+{
+  "id": "SP-DEMO-01",
+  "title": "演示单据保存与确认（假数据）",
+  "note": "只对 evals/run_evals.py --offline 的本机假网关有效。",
+  "vars": {"org": "DEMO_ORG", "doc": ""},
+  "steps": [
+    {"name": "前置：有待确认的测试单据", "type": "select", "check": true,
+     "table": "demo/demoDoc", "model": "demo_doc", "select_model": "mainlist",
+     "where": {"org_code": "${org}", "doc_code": "${doc}"},
+     "expect": {"min_rows": 1, "field": {"doc_stat": 1}}},
+    {"name": "确认单据", "type": "api", "path": "demo/demoDoc/confirm",
+     "value": {"org_code": "${org}", "doc_code": "${doc}", "_menu_code_": "demo1000.001"},
+     "expect": {"code": 0, "events": ["EVT_DEMO00001"]}},
+    {"name": "回读：单据已确认", "type": "select",
+     "table": "demo/demoDoc", "model": "demo_doc",
+     "where": {"doc_code": "${doc}", "doc_stat": 2},
+     "expect": {"min_rows": 1}}
+  ]
+}

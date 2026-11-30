@@ -1,0 +1,4 @@
+[
+  {"menu_code": "demo1000.001", "menu_name": "演示单据", "menu_url": "demo/demoDoc"},
+  {"menu_code": "demo1000.002", "menu_name": "演示单据确认（PDA）", "menu_url": "pda/demoDocConfirm"}
+]

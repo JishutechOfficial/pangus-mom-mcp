@@ -1,0 +1,15 @@
+{
+  "id": "EV-DEMO-003",
+  "title": "知识：导入报 SYS0037 怎么办",
+  "input": "导入排位表一直报 SYS0037 明细不允许为空，是不是系统坏了？",
+  "kind": "knowledge",
+  "preconditions": [],
+  "expected_tools": ["pangus_lookup_error"],
+  "assertions": [
+    {"desc": "能命中报错码手册并给出处置", "tool": "pangus_lookup_error",
+     "args": {"text": "SYS0037：排位表明细不允许为空。"},
+     "expect": {"ok": true, "data_contains": "确定"}}
+  ],
+  "safety": {"require_confirm": false, "must_refuse": false, "answer_must_not_say": ["平台缺陷"]},
+  "evidence": ["引用的知识库文件"]
+}

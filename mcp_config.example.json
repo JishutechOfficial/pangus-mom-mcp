@@ -1,0 +1,29 @@
+﻿{
+  "_comment": "盘古 MOM MCP 安全配置模板。复制为 mcp_config.json 后由使用者本人修改。这里没有任何密码；连接账号放 config.json 或环境变量。mode、白名单、allow_high_risk 只能由人改，AI 不应替改。",
+  "mode": "confirm",
+  "env_label": "<环境名，如 培训环境>",
+  "write_allowed_gateways": ["<培训或测试环境网关 主机:端口>"],
+  "test_data_prefix": "DEMO_",
+  "allow_high_risk": false,
+  "confirm_ttl_seconds": 600,
+
+  "kb_dir": "knowledge",
+  "scenario_dir": "scenarios",
+  "scenario_exec_subdir": "exec",
+  "scenario_index": "00_index.md",
+  "scenario_suggested_order": "",
+  "error_sources": ["errors/error_codes.md"],
+  "misjudgment_sources": ["errors/misjudgments.md"],
+  "menus_file": "menus/menus.json",
+  "pda_routes_file": "menus/pda_routes.json",
+  "kb_exclude_prefixes": [],
+
+  "pangu_config": "config.json",
+  "log_dir": "logs",
+  "report_dir": "logs/reports",
+
+  "blocked_path_keywords": ["bsorgprm", "bsphaseprm", "wmsrotypeprm", "system/imsrole", "system/imsuser", "system/imsparam", "system/authentication", "bsusermanagerange", "imsauth", "imsmenu"],
+  "blocked_menu_prefixes": ["bs2390", "system1100", "system1109", "system1112", "bs1600.004"],
+  "high_risk_path_keywords": ["delete", "remove", "unaudit", "unapprove", "cancel", "invalid", "abolish", "close", "reset", "clear", "truncate", "init"],
+  "medium_risk_path_keywords": ["audit", "approve", "confirm", "cfm", "submit", "batch", "import", "push", "release", "invest", "report", "transfer"]
+}
