@@ -5,7 +5,8 @@
   from pangu import client as P
   r = P.api("bs/bsLog/select", {"value": {...}, "attributes": [...]})
 
-连接配置（环境变量优先）：
+连接配置（高 → 低）：环境变量 > 共享配置（配置向导写入 ~/.jishutech/mcp.json，密码在系统凭据管理器）> 本地 config.json。
+推荐用配置向导填写：让 AI 调用 pangus_setup，或运行 scripts/setup.cmd。
   PANGU_GW      API 网关，如 http://<网关主机>:<端口>（从 WEB 端 serviceConfig.js 的 baseUrl 读取，不要猜端口）
   PANGU_USER    登录账号
   PANGU_PASS    登录密码（只放环境变量或本机 config.json，不要提交到仓库）
@@ -16,35 +17,70 @@
   1. code=0 不等于提交成功：等 3 秒回读事件日志和业务表确认
   2. 不改已有单据的属性/子表/状态：新建测试单据承载验证
 """
-import json, urllib.request, base64, time, threading, os
+import json, urllib.request, base64, time, threading, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if os.path.dirname(HERE) not in sys.path:   # 共享配置包 jishu_setup 在仓库根目录
+    sys.path.insert(0, os.path.dirname(HERE))
 CONFIG_PATH = os.environ.get('PANGU_CONFIG') or os.path.join(os.path.dirname(HERE), 'config.json')
 
 
-def _load_config():
+def _placeholder(v):
+    """模板里的占位符（如 <网关主机>）当作没填。"""
+    return isinstance(v, str) and '<' in v and '>' in v
+
+
+def _legacy_config():
     cfg = {}
     if os.path.exists(CONFIG_PATH):
         try:
-            with open(CONFIG_PATH, encoding='utf-8') as f:
+            with open(CONFIG_PATH, encoding='utf-8-sig') as f:
                 cfg = json.load(f)
         except Exception as e:
             raise RuntimeError(f'config.json 解析失败: {e}')
-    # 环境变量覆盖
-    env_map = {
-        'PANGU_GW': 'gw', 'PANGU_USER': 'user', 'PANGU_PASS': 'pass',
-        'PANGU_CLIENT': 'client_type',
-    }
-    for env_k, cfg_k in env_map.items():
-        if os.environ.get(env_k):
-            cfg[cfg_k] = os.environ[env_k]
-    cfg.setdefault('client_type', 'w')
+    return {k: v for k, v in cfg.items() if k in ('gw', 'user', 'pass', 'client_type') and v and not _placeholder(v)}
+
+
+ENV_MAP = {'PANGU_GW': 'gw', 'PANGU_USER': 'user', 'PANGU_PASS': 'pass', 'PANGU_CLIENT': 'client_type'}
+
+
+def env_overrides():
+    return {k2: os.environ[k1] for k1, k2 in ENV_MAP.items() if os.environ.get(k1) and not _placeholder(os.environ[k1])}
+
+
+def _load_config():
+    from jishu_setup import store
+    vals, _ = store.resolved('pangus', env=env_overrides(), legacy=_legacy_config())
+    cfg = {k: vals.get(k) for k in ('gw', 'user', 'pass', 'client_type')}
+    cfg['client_type'] = cfg.get('client_type') or 'w'
     if not cfg.get('gw') or not cfg.get('user') or not cfg.get('pass'):
-        raise RuntimeError(
-            '缺少盘古 MOM 连接配置。请复制 config.example.json 为 config.json '
-            '并填入 gw/user/pass，或设置环境变量 PANGU_GW/PANGU_USER/PANGU_PASS。'
-        )
+        raise RuntimeError('缺少盘古 MOM 连接配置（网关地址、账号或密码）。调用 pangus_setup 打开配置向导，请用户本人填写。')
     return cfg
+
+
+def reset():
+    """配置向导保存后清掉缓存的配置和令牌，下一次调用按新配置登录。"""
+    global CFG
+    with _lock:
+        CFG = None
+        _tk['v'] = None
+
+
+def test_login(gw, user, password, client_type='w', timeout=15):
+    """配置向导「测试连接」用：只试一次，不重试、不缓存令牌。返回 (ok, 说明)。"""
+    P = base64.b64encode(password.encode('utf-8')).decode()
+    body = {"value": {"user_code": user, "pass": P, "client_type": client_type or 'w', "locale_code": "zh_CN"},
+            "attributes": [{"name": "user_code", "type": "s"}, {"name": "pass", "type": "s"},
+                           {"name": "client_type", "type": "s"}, {"name": "locale_code", "type": "s"}]}
+    try:
+        req = urllib.request.Request(gw.rstrip('/') + "/system/authentication", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    except Exception as e:
+        return False, f'连不上网关：{type(e).__name__}: {str(e)[:150]}'
+    if r.get("code") != 0:
+        return False, '登录被拒绝：' + str(r.get("message"))[:150]
+    return True, '登录成功'
 
 
 CFG = None
