@@ -1,7 +1,7 @@
-# 各平台接入（v1.0.0）
+# 各平台接入
 
-v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端在你的电脑上启动 `python server.py`，通过标准输入输出通信。
-只能连**远程 HTTP / SSE** 地址的平台（ChatGPT、Gemini 网页版、Dify、扣子等）暂时接不了，后续支持远程 HTTP 后可用。
+本文写的是 **stdio（本机进程）** 接入方式：AI 客户端在你的电脑上启动 `python server.py`，通过标准输入输出通信。v1.0.0 只有这一种方式。
+只能连**远程 HTTP / SSE** 地址的平台（ChatGPT、Gemini 网页版、Dify、扣子等），需要用 HTTP 方式自己部署一个 HTTPS 地址，见 [REMOTE.md](REMOTE.md)。HTTP 方式目前在 main 分支、尚未发版，下表中这些平台都还没有实测过。
 
 > 核实日期：2026-12-01。中美各取用户量前 5 的 AI 平台：国内按 QuestMobile 2026 年 8 月月活榜（App + PC 网页合计）；美国按各公司公布或 Sensor Tower 估算的月活（日期见表，口径不同，只作排序参考）。客户端更新很快，入口以你手上的版本为准。标「待核实」的项，是没找到官方文档、只有第三方资料的说法。
 
@@ -55,9 +55,9 @@ v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端�
 
 | # | 平台 | 月活（来源、日期） | 能否接入本 MCP | 在哪里配置 / 替代方式 |
 |---|---|---|---|---|
-| 1 | ChatGPT | 超 11 亿（Sensor Tower，2026-05） | 暂不能，后续支持远程 HTTP 后可用 | 设置 → Apps → 高级设置 → 开发者模式，只能填远程 SSE / HTTP 网址；现在请改用 Claude Desktop、VS Code 或 Cherry Studio（可选 OpenAI 模型） |
-| 2 | Gemini | 超 10 亿（Google，2026-08） | 暂不能，后续支持远程 HTTP 后可用 | 网页版 Connected Apps → 自定义应用，只能填公网 MCP 网址；现在请改用 Gemini CLI（见 [4.5](#45-gemini-cli)） |
-| 3 | Meta AI | 约 10 亿（Meta，2025-05 最近一次公布） | 暂不能，后续支持远程 HTTP 后可用 | 只能让助手搭建指向公网 HTTPS 地址的自定义连接器；现在请改用 Cherry Studio 或 Chatbox |
+| 1 | ChatGPT | 超 11 亿（Sensor Tower，2026-05） | 需 HTTP 方式自部署（见 [REMOTE.md](REMOTE.md)，未实测） | 设置 → Apps → 高级设置 → 开发者模式，只能填远程 SSE / HTTP 网址；现在请改用 Claude Desktop、VS Code 或 Cherry Studio（可选 OpenAI 模型） |
+| 2 | Gemini | 超 10 亿（Google，2026-08） | 需 HTTP 方式自部署（见 [REMOTE.md](REMOTE.md)，未实测） | 网页版 Connected Apps → 自定义应用，只能填公网 MCP 网址；现在请改用 Gemini CLI（见 [4.5](#45-gemini-cli)） |
+| 3 | Meta AI | 约 10 亿（Meta，2025-05 最近一次公布） | 需 HTTP 方式自部署（见 [REMOTE.md](REMOTE.md)，未实测） | 只能让助手搭建指向公网 HTTPS 地址的自定义连接器；现在请改用 Cherry Studio 或 Chatbox |
 | 4 | Claude | 约 2.45 亿（Sensor Tower，2026-06） | **能**（Desktop，本地 stdio） | 设置 → 开发者 → 编辑配置，见 [2.1](#21-claude-desktop) |
 | 5 | Microsoft Copilot | 约 1.5 亿（Microsoft，2026-01，含企业版） | 消费版暂不支持 | 改用 VS Code 里的 GitHub Copilot，见 [4.3](#43-vs-codegithub-copilot) |
 
@@ -79,8 +79,8 @@ v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端�
 | Gemini CLI | **能** | `~/.gemini/settings.json` 的 `mcpServers` | 已核实 |
 | Trae | **能** | 设置 → MCP → 手动添加，或 `.trae/mcp.json` | 待核实 |
 | 通义灵码 | **能**（智能体模式） | 头像 → 个人设置 → MCP 服务 → 「+」 | 已核实 |
-| Dify | 暂不能，后续支持远程 HTTP 后可用 | 只能填 SSE / Streamable HTTP 地址 | 已核实 |
-| 扣子 Coze | 暂不能，后续支持远程 HTTP 后可用 | 云端平台，无法启动本机进程 | 待核实 |
+| Dify | 需 HTTP 方式自部署（见 [REMOTE.md](REMOTE.md)，未实测） | 只能填 SSE / Streamable HTTP 地址 | 已核实 |
+| 扣子 Coze | 需 HTTP 方式自部署（见 [REMOTE.md](REMOTE.md)，未实测） | 云端平台，无法启动本机进程 | 待核实 |
 
 ## 2. 美国大众应用
 
@@ -92,7 +92,7 @@ v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端�
 
 ### 2.2 ChatGPT、Gemini、Meta AI
 
-这三家只接受公网可访问的 MCP 网址（SSE / Streamable HTTP），不能启动你电脑上的进程。后续支持远程 HTTP 后，配置方式会补在这里。现在的替代方式：
+这三家只接受公网可访问的 MCP 网址（SSE / Streamable HTTP），不能启动你电脑上的进程。可以按 [REMOTE.md](REMOTE.md) 用 HTTP 方式部署一个 HTTPS 地址再接入（main 分支、尚未发版，这三家都还没实测）。不想自己部署时的替代方式：
 
 - 想用 GPT 模型：Cherry Studio 或 Chatbox 里配 OpenAI API Key，再启用本 MCP（见第 5 节）。
 - 想用 Gemini 模型：Gemini CLI（见 4.5），或 Cherry Studio 配 Gemini API Key。
@@ -206,7 +206,7 @@ VS Code 新版文档把工作区里的 `.vscode/mcp.json` 标为「为兼容保�
 
 ### 4.8 Dify、扣子 Coze
 
-两者都跑在服务器 / 云端，只能填 SSE 或 Streamable HTTP 地址，不能启动你电脑上的进程。当前版本不支持，后续支持远程 HTTP 后可用。
+两者都跑在服务器 / 云端，只能填 SSE 或 Streamable HTTP 地址，不能启动你电脑上的进程。v1.0.0 不支持；main 分支可以按 [REMOTE.md](REMOTE.md) 用 HTTP 方式部署后填地址（未实测，Dify 可用请求头 `Authorization: Bearer <令牌>`）。
 
 ## 5. 通用客户端
 
