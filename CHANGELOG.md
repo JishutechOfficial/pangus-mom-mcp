@@ -2,6 +2,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+- 新增配置向导：`pangus_setup` 工具 / `scripts/setup.cmd` / `python server.py --setup`，在浏览器打开本机配置页（只监听 127.0.0.1、一次性链接令牌、30 分钟无操作自动关闭），带「测试连接」。命令行版 `--setup-cli`。
+- 共享配置：`~/.jishutech/mcp.json` + 系统凭据管理器（Windows 凭据管理器 / macOS 钥匙串 / Secret Service），所有 AI 客户端共用，和金蝶 AI 套件 MCP 共用同一份；纯标准库，不装任何包（`jishu_setup/`）。
+- 热重载：保存配置后下一次调用工具即按新配置重建安全闸门、清掉旧令牌，不用重启客户端。
+- 安全模式、写入白名单、环境名称可在配置向导里设置，默认只读；优先级 环境变量 > 配置向导 > `config.json` / `mcp_config.json`。
+- 配置文件里的模板占位符（如 `<网关主机>`）按「没填」处理，不再拿去登录。
+- 工具数 13 → 14。
+
 ## [v1.0.0] - 2026-11-30
 
 首个版本（MVP）。

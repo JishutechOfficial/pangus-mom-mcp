@@ -86,8 +86,7 @@ class Server:
 
     # ---------- 协议 ----------
     def _send(self, msg):
-        data = json.dumps(msg, ensure_ascii=False)
-        data = self.guard.scrub_text(data)
+        data = self.serialize(msg)
         self._out.write(data.encode('utf-8') + b'\n')
         self._out.flush()
 
@@ -118,6 +117,29 @@ class Server:
             return None
         raise LookupError(method)
 
+    def dispatch(self, m):
+        """一条消息 → 完整 JSON-RPC 回复（通知返回 None）。stdio 和 HTTP 共用。"""
+        mid = m.get('id')
+        try:
+            result = self.handle(m)
+            if mid is not None and result is not None:
+                return {'jsonrpc': '2.0', 'id': mid, 'result': result}
+            if mid is not None and m.get('method') and not m['method'].startswith('notifications/'):
+                return {'jsonrpc': '2.0', 'id': mid, 'result': {}}
+        except LookupError as e:
+            if mid is not None:
+                return {'jsonrpc': '2.0', 'id': mid,
+                        'error': {'code': -32601, 'message': f'Method not found: {e}'}}
+        except Exception as e:
+            traceback.print_exc(file=sys.stderr)
+            if mid is not None:
+                return {'jsonrpc': '2.0', 'id': mid,
+                        'error': {'code': -32603, 'message': f'{type(e).__name__}: {e}'}}
+        return None
+
+    def serialize(self, msg):
+        return self.guard.scrub_text(json.dumps(msg, ensure_ascii=False))
+
     def serve(self):
         for raw in sys.stdin.buffer:
             raw = raw.strip()
@@ -130,19 +152,11 @@ class Server:
                 continue
             batch = msg if isinstance(msg, list) else [msg]
             for m in batch:
-                mid = m.get('id')
-                try:
-                    result = self.handle(m)
-                    if mid is not None and result is not None:
-                        self._send({'jsonrpc': '2.0', 'id': mid, 'result': result})
-                    elif mid is not None and m.get('method') and not m['method'].startswith('notifications/'):
-                        self._send({'jsonrpc': '2.0', 'id': mid, 'result': {}})
-                except LookupError as e:
-                    if mid is not None:
-                        self._send({'jsonrpc': '2.0', 'id': mid,
-                                    'error': {'code': -32601, 'message': f'Method not found: {e}'}})
-                except Exception as e:
-                    traceback.print_exc(file=sys.stderr)
-                    if mid is not None:
-                        self._send({'jsonrpc': '2.0', 'id': mid,
-                                    'error': {'code': -32603, 'message': f'{type(e).__name__}: {e}'}})
+                reply = self.dispatch(m)
+                if reply is not None:
+                    self._send(reply)
+
+    def serve_http(self, **opts):
+        """Streamable HTTP 方式提供服务（见 http_transport.py）。工具、守卫、密码抹除与 stdio 完全相同。"""
+        from .http_transport import serve_http
+        return serve_http(self.dispatch, self.serialize, name=self.name, **opts)

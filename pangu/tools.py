@@ -324,8 +324,24 @@ def _gate(ctx, tool, args, path_risks, plan):
 
 
 # ======================================================================
+from . import setup_hooks  # noqa: E402
+
+
 def register(srv, ctx):
     T = srv.tool
+
+    # ------------------------------------------------------------ 配置
+    @T(name='pangus_setup', title='打开配置向导',
+       description='在用户电脑的浏览器里打开本机配置页（只监听 127.0.0.1，一次性链接），由用户本人填写网关地址、账号密码、环境名称和写入白名单。'
+                   '密码存进系统凭据管理器；配置所有 AI 客户端共用，填一次即可；保存后下一次调用工具即生效。'
+                   '没配置、登录失败需要改连接、或用户想开关写入时调用。返回链接，浏览器没自动打开时把链接给用户。',
+       schema={'type': 'object', 'properties': {}})
+    def setup(a):
+        info = setup_hooks.open_wizard()
+        st = info['status']
+        return E.done('已打开配置向导' if info['browser_opened'] else '配置向导已就绪，请把链接给用户',
+                      {'url': info['url'], 'browser_opened': info['browser_opened'], 'setup': st},
+                      next_steps=[info['tell_user']] + (['当前还缺：' + '、'.join(st['missing'])] if st['missing'] else []))
 
     # ------------------------------------------------------------ 知识
     @T(name='pangus_search_kb', title='搜索盘古 AI 知识库',
@@ -488,10 +504,12 @@ def register(srv, ctx):
             c = ctx.pangu_cfg()
         except Exception as e:
             return E.failed('没有可用的连接配置', code='CONFIG', message=str(e)[:200],
-                            next_steps=['把仓库根目录的 config.example.json 复制为 config.json 并填写（用户本人填）',
-                                        '或设置环境变量 PANGU_GW / PANGU_USER / PANGU_PASS'])
+                            data={'setup': setup_hooks.store.status('pangus', env=setup_hooks.P.env_overrides())},
+                            next_steps=['调用 pangus_setup 打开配置向导，请用户本人填写并保存（保存后立即生效，不用重启）',
+                                        '不要让用户把密码发到对话里'])
         allowed, _, why, _ = ctx.guard.check_write(c['gw'], 'probe/probe/save', {})
         data = {'environment': ctx.env_label, 'gateway': host_of(c['gw']), 'user': c['user'],
+                'setup': setup_hooks.store.status('pangus', env=setup_hooks.P.env_overrides()),
                 'client_type': c['client_type'], 'mode': ctx.guard.mode, 'writes_allowed': allowed,
                 'writes_blocked_reason': why, 'write_allowed_gateways': ctx.guard.allowed,
                 'test_data_prefix': ctx.prefix}
@@ -506,7 +524,7 @@ def register(srv, ctx):
             except Exception as e:
                 data['login'] = 'failed'
                 return E.failed('登录失败', code='LOGIN', message=ctx.guard.scrub_text(str(e))[:200], data=data,
-                                next_steps=['检查网关地址（从 WEB 的 serviceConfig.js 读 baseUrl，不要猜端口）和账号',
+                                next_steps=['检查网关地址（从 WEB 的 serviceConfig.js 读 baseUrl，不要猜端口）和账号；要修改就调用 pangus_setup 让用户在配置页里改',
                                             '网关偶发超时可稍后重试'])
         return E.done(f'{ctx.env_label} · 模式 {ctx.guard.mode} · {"可写（需确认）" if allowed else "不可写"}', data,
                       evidence=ev)

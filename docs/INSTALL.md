@@ -10,7 +10,7 @@ v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端�
 1. 安装 Python 3.8 或更高版本，命令行里 `python --version` 能看到版本号。
 2. 克隆仓库，记下 `server.py` 的完整路径。下面统一写作 `C:\DEMO\pangus-mom-mcp\server.py`，请换成你自己的路径。
 3. 先跑离线自测：`python -X utf8 evals/run_evals.py --offline`，应全部通过。
-4. 连真实环境前，按 README 的「快速开始」准备 `config.json` 和 `mcp_config.json`。**这两个文件只放本机，不要贴进任何平台的配置界面或聊天框。**
+4. 连真实环境的账号密码**不在任何平台的配置界面里填**：接入后对 AI 说「打开盘古配置向导」（会调用 `pangus_setup`），或双击 `scripts\setup.cmd`，在浏览器打开的本机配置页里填一次即可。配置存在 `~/.jishutech/mcp.json`，密码存进系统凭据管理器，所有平台共用，换平台不用再填。
 
 所有支持本地 MCP 的平台，填的都是同一组值：
 
@@ -88,7 +88,7 @@ v1.0.0 只提供 **stdio（本机进程）** 一种接入方式：AI 客户端�
 
 1. 设置 → 开发者 → 编辑配置，打开 `claude_desktop_config.json`（Windows 在 `%APPDATA%\Claude\`）。
 2. 粘贴上面的通用 JSON（已有 `mcpServers` 就把 `pangus-mom` 那一段并进去）。
-3. 完全退出 Claude Desktop（托盘里也要退出）再打开，对话框的工具菜单里能看到 13 个 `pangus_*` 工具。
+3. 完全退出 Claude Desktop（托盘里也要退出）再打开，对话框的工具菜单里能看到 14 个 `pangus_*` 工具。
 
 ### 2.2 ChatGPT、Gemini、Meta AI
 
@@ -225,7 +225,7 @@ VS Code 新版文档把工作区里的 `.vscode/mcp.json` 标为「为兼容保�
 
 ## 6. 接入后的第一句话
 
-对 AI 说：「先看一下盘古连的是哪个环境，能不能写。」它应该调用 `pangus_env_status`。没配 `config.json` 时会提示你去配置，这是正常的；知识类工具（场景包、报错码查询）不连系统也能用。
+对 AI 说：「先看一下盘古连的是哪个环境，能不能写。」它应该调用 `pangus_env_status`。还没配置时它会调用 `pangus_setup` 打开配置向导，你在页面里填好保存即可，不用重启客户端；知识类工具（场景包、报错码查询）不连系统也能用。
 
 ## 7. 常见问题
 
@@ -234,7 +234,9 @@ VS Code 新版文档把工作区里的 `.vscode/mcp.json` 标为「为兼容保�
 | 客户端说找不到 `python` | 命令改成 Python 的完整路径 |
 | 工具列表是空的 | 先在命令行跑 `python -X utf8 C:\DEMO\pangus-mom-mcp\server.py`，看有没有报错（正常会停在那里等输入，按 `Ctrl+C` 退出） |
 | 中文乱码 | 参数里一定要带 `-X utf8` |
-| 写操作一直被拒绝 | 正常：没在 `mcp_config.json` 的白名单里配测试环境，或者开了只读模式 |
+| 写操作一直被拒绝 | 正常：配置向导里「安全模式」是只读（默认），或没把测试环境填进「允许写入的网关」，或开了 `DELIVERYOS_READONLY=1` |
+| 配置页打不开 / 没自动弹出 | 把 AI 返回的 `http://127.0.0.1:…` 链接复制到浏览器；还不行就用命令行版 `python server.py --setup-cli` |
+| 改了配置页但没生效 | 看配置页「环境变量覆盖」一栏：环境变量优先于配置向导，删掉对应环境变量即可 |
 | 想给同事只读权限 | 在该同事的客户端配置里加环境变量 `DELIVERYOS_READONLY=1` |
 
 ## 参考来源

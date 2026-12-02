@@ -155,7 +155,7 @@ def offline():
     t('initialize 返回 serverInfo', r['result']['serverInfo']['name'] == 'pangus-mom', r)
     t('版本号 1.0.0', r['result']['serverInfo']['version'] == '1.0.0', r['result']['serverInfo'])
     tools = {x['name']: x for x in c.rpc('tools/list')['result']['tools']}
-    t('工具数量 13', len(tools) == 13, list(tools))
+    t('工具数量 14', len(tools) == 14, list(tools))
     t('写工具标注 destructiveHint', all(tools[n]['annotations']['destructiveHint'] for n in
                                        ('pangus_call_api', 'pangus_pda_flow', 'pangus_run_scenario')))
     t('读工具标注 readOnlyHint', all(tools[n]['annotations']['readOnlyHint'] for n in

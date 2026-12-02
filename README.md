@@ -17,7 +17,7 @@
 ## 特点
 
 - 零依赖：只要 Python 3.8+，不用装 `mcp` 包，离线、内网、客户电脑都能跑。
-- 13 个工具，统一返回 `ok / status / summary / data / error{code,message,cause,fix,ref} / next_steps / risk / evidence / meta`，任何模型读这几个字段就知道下一步。
+- 14 个工具（含配置向导 pangus_setup），统一返回 `ok / status / summary / data / error{code,message,cause,fix,ref} / next_steps / risk / evidence / meta`，任何模型读这几个字段就知道下一步。
 - 自带离线评测：本机假网关 + 真实 stdio 协议，46 项契约测试，不连任何系统。
 
 ## 工具一览
@@ -46,11 +46,17 @@ python -X utf8 evals/run_evals.py --offline     # 先跑离线自测，应显示
 
 连真实环境（只做你自己有权访问的培训/测试环境）：
 
-1. 复制 `config.example.json` 为 `config.json`，填网关、账号、密码（也可以只用环境变量 `PANGU_GW / PANGU_USER / PANGU_PASS`）。网关地址从 `http://<WEB地址>/serviceConfig.js` 的 `baseUrl` 读，不要猜端口。
-2. 复制 `mcp_config.example.json` 为 `mcp_config.json`，把测试环境的 `主机:端口` 填进 `write_allowed_gateways`。不填就是只能查、不能写。
-3. 按下面任一客户端接入，然后对 AI 说「先看一下盘古连的是哪个环境」。
+1. 按下面任一客户端接入（所有平台都是同一条命令）。
+2. 对 AI 说「打开盘古配置向导」，AI 会调用 `pangus_setup`，在你的浏览器里打开本机配置页；也可以双击 `scripts/setup.cmd`（macOS / Linux 运行 `scripts/setup.sh`）。
+3. 在页面里填网关地址、账号、密码、环境名称，点保存，页面会自动测试一次登录。网关地址从 `http://<WEB地址>/serviceConfig.js` 的 `baseUrl` 复制，不要猜端口。
 
-`config.json`、`mcp_config.json`、`logs/` 都在 `.gitignore` 里，不会被提交。
+**只填一次**：配置存在 `~/.jishutech/mcp.json`，密码存进系统凭据管理器（Windows 凭据管理器 / macOS 钥匙串），Claude、Cursor、Cherry Studio 等所有客户端里的这个 MCP 都读同一份，换客户端不用再填。保存后下一次调用工具就生效，不用重启客户端。
+
+**写入默认关闭**：配置页的「安全模式」默认是只读。要在测试环境写入，选「可写，每次写入需确认」，再把测试环境的 `主机:端口` 填进「允许写入的网关」。
+
+旧方式仍然可用：`config.json`、`mcp_config.json` 和环境变量 `PANGU_GW / PANGU_USER / PANGU_PASS`。优先级是 环境变量 > 配置向导 > `config.json`；配置页会标出哪些项被环境变量覆盖。
+
+页面打不开时用命令行版：`python server.py --setup-cli`；查看状态：`python server.py --setup --status`。
 
 ## 接入各平台
 
@@ -74,6 +80,8 @@ Claude Code 一行搞定：
 ```powershell
 claude mcp add pangus-mom -- python -X utf8 "C:\DEMO\pangus-mom-mcp\server.py"
 ```
+
+**远程使用**：除本机 stdio 外也可以用 HTTP 方式运行（`--http`），部署到能访问盘古网关的机器上，手机、网页版 Claude 也能连。见 **[docs/REMOTE.md](docs/REMOTE.md)**。
 
 ## 安全模型
 
@@ -117,7 +125,7 @@ python -X utf8 evals/run_evals.py --live --var org=<组织编码>
 pangus-mom-mcp/
   server.py                 入口
   deliveryos_mcp/           产品无关内核：stdio 协议、统一返回、安全闸门与审计
-  pangu/                    盘古产品包：接口客户端、PDA 步骤机、场景执行器、13 个工具
+  pangu/                    盘古产品包：接口客户端、PDA 步骤机、场景执行器、14 个工具
   knowledge/                知识库：场景包、报错码手册、误判对照、菜单表（模板 + 演示示例）
   evals/                    评测器与用例
   docs/CONTRACT.md          产品线 MCP 约定（想给别的系统做同构 MCP 看这里）
@@ -127,7 +135,7 @@ pangus-mom-mcp/
 
 ## 路线图
 
-**当前版本 v1.0.0 已包含**：13 个工具；安全闸门（只读 / 确认模式、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 46 项；中美主流平台接入文档。
+**当前版本 v1.0.0 已包含**：14 个工具；安全闸门（只读 / 确认模式、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 46 项；中美主流平台接入文档。
 
 **后续规划（不承诺版本号）**：
 
