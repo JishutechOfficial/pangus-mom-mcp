@@ -62,7 +62,7 @@ python -X utf8 evals/run_evals.py --offline     # 先跑离线自测，应显示
 
 完整说明见 **[docs/INSTALL.md](docs/INSTALL.md)**：中美用户量前 5 的 AI 平台（豆包、千问、DeepSeek、腾讯元宝、Kimi；ChatGPT、Gemini、Meta AI、Claude、Microsoft Copilot）逐个写明能否接入、在哪里配置、怎么写；不支持的给出替代方式。另有开发者工具（Claude Code、Cursor、VS Code、Windsurf、Gemini CLI、Trae、通义灵码、Dify、扣子）和通用客户端（Cherry Studio、Chatbox）。
 
-v1.0.0 只支持本机 stdio 接入。所有平台填的都是同一条命令：
+本机接入用 stdio，所有平台填的都是同一条命令：
 
 ```json
 {
@@ -81,7 +81,7 @@ Claude Code 一行搞定：
 claude mcp add pangus-mom -- python -X utf8 "C:\DEMO\pangus-mom-mcp\server.py"
 ```
 
-**远程使用**：除本机 stdio 外也可以用 HTTP 方式运行（`--http`），部署到能访问盘古网关的机器上，手机、网页版 Claude 也能连。见 **[docs/REMOTE.md](docs/REMOTE.md)**。
+**远程使用（main 分支，尚未发版）**：除本机 stdio 外也可以用 HTTP 方式运行（`--http`），部署到能访问盘古网关的机器上，手机、网页版 Claude 也能连。见 **[docs/REMOTE.md](docs/REMOTE.md)**。
 
 ## 安全模型
 
@@ -135,14 +135,14 @@ pangus-mom-mcp/
 
 ## 路线图
 
-**当前版本 v1.0.0 已包含**：14 个工具；安全闸门（只读 / 确认模式、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 46 项；中美主流平台接入文档。
+**当前版本 v1.0.0 已包含**：13 个工具（main 分支已加入配置向导 `pangus_setup`，共 14 个，尚未发版）；安全闸门（只读 / 确认模式、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 46 项；中美主流平台接入文档。
 
 **后续规划（不承诺版本号）**：
 
 - 在测试环境实跑写类用例
 - 首批社区场景包：收料、建单投产、上料、报工、入库
 - 质检、SMT、注塑、机加场景包
-- HTTP 传输，给 ChatGPT、Gemini、Dify、扣子等只支持远程连接的平台用
+- HTTP 传输：基础版已在 main 分支（见 docs/REMOTE.md）；后续补离线评测、在 ChatGPT、Gemini、Dify、扣子等平台实测，多人使用时改为按人登录（OAuth）
 - 同一套内核接第二个 ERP / MES 产品包
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)：兼容的修复和补充只升小版本，不兼容的变更才升主版本号。服务的 `serverInfo.version` 与 README、CHANGELOG 保持一致。

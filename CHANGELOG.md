@@ -10,6 +10,8 @@
 - 安全模式、写入白名单、环境名称可在配置向导里设置，默认只读；优先级 环境变量 > 配置向导 > `config.json` / `mcp_config.json`。
 - 配置文件里的模板占位符（如 `<网关主机>`）按「没填」处理，不再拿去登录。
 - 工具数 13 → 14。
+- 远程 HTTP 方式（Streamable HTTP，`python server.py --http`）：只监听 127.0.0.1，必须设访问令牌 `MCP_HTTP_TOKEN`，支持路径令牌和 `Authorization: Bearer` 请求头，可限制浏览器 Origin；部署方法见 `docs/REMOTE.md`。暂无离线评测用例。
+- 接入文档按 HTTP 方式更新：只能连远程地址的平台改为「需 HTTP 方式自部署（未实测）」。
 
 ## [v1.0.0] - 2026-11-30
 
