@@ -8,7 +8,9 @@
   写入（要确认）：  pangus_run_scenario / pangus_call_api / pangus_pda_flow
 
 连接与执行在同包的 client.py（接口）、pda.py（PDA 步骤机）、scenario.py（场景执行器）。
-知识库路径全部来自 mcp_config.json（kb_dir、scenario_dir、error_sources 等），默认指向仓库自带的 knowledge/ 示例。
+知识库路径来自 mcp_config.json（kb_dir、scenario_dir、error_sources 等），默认指向仓库自带的 knowledge/ 示例。
+环境变量 PANGUS_KB_DIR 可覆盖 kb_dir（桌面扩展设置里的「知识库文件夹」就是它）。kb_dir 下如果是
+「编号目录」布局（11 场景包/、03 实测经验/ 等，见 knowledge/README.md），没有显式改过的子路径自动换成该布局。
 """
 import copy
 import datetime
@@ -26,6 +28,33 @@ CODE_RE = re.compile(r'\b([A-Z]{2,6})(\d{3,5})\b((?:/\d{3,5})*)')
 TABLE_RE = re.compile(r'^[a-z][a-z0-9]*/[A-Za-z][A-Za-z0-9]*$')
 PATH_RE = re.compile(r'^/?[a-z][a-z0-9]*(/[A-Za-z0-9_]+){1,6}$')
 MAX_OUT = 60000
+
+REPO_LAYOUT = {
+    'scenario_dir': 'scenarios', 'scenario_exec_subdir': 'exec', 'scenario_index': '00_index.md',
+    'error_sources': ['errors/error_codes.md'], 'misjudgment_sources': ['errors/misjudgments.md'],
+    'menus_file': 'menus/menus.json', 'pda_routes_file': 'menus/pda_routes.json', 'draft_dir': '_草稿',
+}
+NUMBERED_LAYOUT = {
+    'scenario_dir': '11 场景包', 'scenario_exec_subdir': '执行', 'scenario_index': '00_场景包目录.md',
+    'error_sources': ['03 实测经验/报错码手册.md'], 'misjudgment_sources': ['03 实测经验/误判死结对照.md'],
+    'menus_file': '07 路由与依赖/menus.json', 'pda_routes_file': '../../60_工具/pangu/scripts/pda_routes.json',
+    'draft_dir': '03 实测经验/_草稿',
+}
+
+
+def env_kb_dir():
+    v = (os.environ.get('PANGUS_KB_DIR') or '').strip()
+    return '' if not v or v.startswith('${') else v
+
+
+def layout(cfg, kb_dir):
+    """返回知识库各子路径。编号目录布局下，仍是仓库默认值（或没写）的项自动换成编号目录的路径。"""
+    numbered = os.path.isfile(os.path.join(kb_dir, NUMBERED_LAYOUT['scenario_dir'], NUMBERED_LAYOUT['scenario_index']))
+    out = {}
+    for k, dv in REPO_LAYOUT.items():
+        v = cfg.get(k, dv)
+        out[k] = NUMBERED_LAYOUT[k] if numbered and v == dv else v
+    return out
 
 
 def _codes(text):
@@ -50,16 +79,24 @@ class Ctx:
         self.base = base_dir
         self.guard = guard
         rp = lambda p: os.path.normpath(p if os.path.isabs(p) else os.path.join(base_dir, p))
-        self.kb_dir = rp(cfg.get('kb_dir', 'knowledge'))
+        self.kb_dir = rp(env_kb_dir() or cfg.get('kb_dir', 'knowledge'))
         kb = lambda p: os.path.normpath(p if os.path.isabs(p) else os.path.join(self.kb_dir, p))
-        self.scen_dir = kb(cfg.get('scenario_dir', 'scenarios'))
-        self.exec_dir = os.path.join(self.scen_dir, cfg.get('scenario_exec_subdir', 'exec'))
-        self.scen_index = cfg.get('scenario_index', '00_index.md')
-        self.error_sources = cfg.get('error_sources', ['errors/error_codes.md'])
-        self.misjudgment_sources = cfg.get('misjudgment_sources', ['errors/misjudgments.md'])
-        self.menus_file = kb(cfg.get('menus_file', 'menus/menus.json'))
-        self.pda_routes_file = kb(cfg.get('pda_routes_file', 'menus/pda_routes.json'))
-        self.kb_exclude = cfg.get('kb_exclude_prefixes', [])
+        lay = layout(cfg, self.kb_dir)
+        self.scen_dir = kb(lay['scenario_dir'])
+        self.exec_dir = os.path.join(self.scen_dir, lay['scenario_exec_subdir'])
+        self.scen_index = lay['scenario_index']
+        self.error_sources = lay['error_sources']
+        self.misjudgment_sources = lay['misjudgment_sources']
+        self.menus_file = kb(lay['menus_file'])
+        self.pda_routes_file = kb(lay['pda_routes_file'])
+        self.draft_dir = kb((lay['draft_dir'] or REPO_LAYOUT['draft_dir']).rstrip('/\\'))
+        self.kb_exclude = list(cfg.get('kb_exclude_prefixes', []))
+        try:
+            rel = os.path.relpath(self.draft_dir, self.kb_dir).replace('\\', '/')
+        except ValueError:          # Windows 上不在同一个盘
+            rel = '..'
+        if not rel.startswith('..'):
+            self.kb_exclude.append(rel + '/')
         self.suggested_order = cfg.get('scenario_suggested_order', '')
         self.pangu_config = rp(os.environ.get('PANGU_CONFIG') or cfg.get('pangu_config', 'config.json'))
         self.report_dir = rp(cfg.get('report_dir', 'logs/reports'))
@@ -311,11 +348,19 @@ def _gate(ctx, tool, args, path_risks, plan):
             return E.refused(f'已拒绝写入：{path}', why, steps, risk=risk, data={'plan': plan})
     tok = args.get('confirm_token')
     if not tok:
+        auto, why_not = ctx.guard.auto_approve(ctx.env_label, worst, [p for _, p in path_risks])
+        if auto:
+            ctx.guard.audit(tool + ' · 测试环境免确认', args,
+                            {'ok': True, 'status': 'auto_approved', 'risk': worst,
+                             'summary': f'{ctx.env_label} 满足免确认条件，直接执行'}, 0)
+            return None
         t = ctx.guard.issue(tool, args)
         plan = dict(plan, environment=f'{ctx.env_label}（{host_of(gw)}）', risk=worst,
                     reminders=[f'只用带项目前缀 {ctx.prefix} 的测试数据' if ctx.prefix else '只用测试数据',
                                '不改已有单据的属性/子表/状态，用新单承载',
                                'code=0 不等于成功，执行后看事件码和回读'])
+        if ctx.guard.auto_test:
+            plan = dict(plan, auto_confirm_skipped=why_not)
         return E.needs_confirmation('写操作需要用户确认后才执行', plan, t, worst, ctx.guard.ttl)
     ok, why = ctx.guard.redeem(tool, args, tok)
     if not ok:
@@ -420,6 +465,62 @@ def register(srv, ctx):
                            '解决后把「报错原文 → 根因 → 处置」补进 knowledge/errors/error_codes.md（欢迎提 PR）'])
         return E.done(f'找到 {len(hits)} 条相关记录', {'matches': hits}, [f'先按第一条的处置做：{hits[0]["fix"]}'])
 
+    @T(name='pangus_kb_draft', title='把新经验存成知识库草稿',
+       description='实测中遇到知识库里没有的报错、误判或做法，解决（或确认卡住）后调用：在知识库的草稿目录（默认 _草稿/，编号目录布局为 03 实测经验/_草稿/）写一篇 Markdown 草稿，'
+                   '格式和报错码手册 / 误判对照一致，审核后由人合并进正式文档。只写本机文件，不连盘古系统。'
+                   '不写客户名称、真实单号、IP、账号；草稿不会被 pangus_search_kb 搜到，直到合并进正式文档。',
+       read_only=False, destructive=False,
+       schema={'type': 'object', 'properties': {
+           'kind': {'type': 'string', 'enum': ['error', 'misjudgment', 'howto'],
+                    'description': 'error=报错码条目；misjudgment=误判对照（旧结论→真正原因→正解）；howto=做法/前置条件'},
+           'title': {'type': 'string', 'description': '一句话标题，如「SYS0063 标签元素未定义」'},
+           'error_text': {'type': 'string', 'description': '报错原文（kind=error 时必填）'},
+           'cause': {'type': 'string', 'description': '根因 / 真正原因'},
+           'fix': {'type': 'string', 'description': '处置 / 正解，能照着做'},
+           'old_conclusion': {'type': 'string', 'description': 'kind=misjudgment 时的旧结论'},
+           'scenario': {'type': 'string', 'description': '相关场景包编号，如 SP-MES-02（可选）'},
+           'evidence': {'type': 'string', 'description': '复现证据：事件码、回读字段等（可选）'},
+           'verified': {'type': 'boolean', 'default': False, 'description': '自己复现过填 true，否则标「待验证」'}},
+           'required': ['kind', 'title', 'cause', 'fix']})
+    def kb_draft(a):
+        kind = a.get('kind')
+        if kind == 'error' and not (a.get('error_text') or '').strip():
+            return E.failed('kind=error 需要报错原文 error_text', code='ARG')
+        if kind == 'misjudgment' and not (a.get('old_conclusion') or '').strip():
+            return E.failed('kind=misjudgment 需要旧结论 old_conclusion', code='ARG')
+        clean = lambda v: ctx.guard.scrub_text(str(v or '').strip())
+        title = clean(a.get('title'))[:80]
+        if not title:
+            return E.failed('title 不能为空', code='ARG')
+        now = datetime.datetime.now()
+        trust = '实测' if a.get('verified') else '待验证'
+        target = {'error': (ctx.error_sources or ['?'])[0], 'misjudgment': (ctx.misjudgment_sources or ['?'])[0],
+                  'howto': '按主题放入对应文档'}[kind]
+        lines = ['---', f"title: '{title.replace(chr(39), chr(39) * 2)}'", 'product: PG', 'status: 草稿',
+                 f'kind: {kind}', f'trust: {trust}', f'merge_into: {target}',
+                 f'scenario: {clean(a.get("scenario"))}', f'created: {now:%Y-%m-%d %H:%M}', 'source: pangus-mom-mcp',
+                 '---', '']
+        if kind == 'misjudgment':
+            lines += [f'# 误判对照草稿：{title}', '', '| 旧结论 | 真正原因 | 正解 |', '|---|---|---|',
+                      '| ' + ' | '.join(clean(a.get(k)).replace('|', '／').replace('\n', ' ')
+                                       for k in ('old_conclusion', 'cause', 'fix')) + ' |']
+        else:
+            lines += [f'### {title}']
+            if kind == 'error':
+                lines.append(f'- 原文：`{clean(a.get("error_text"))}`')
+            lines += [f'- 根因：{clean(a.get("cause"))}', f'- 处置：{clean(a.get("fix"))}']
+        if a.get('evidence'):
+            lines += ['', f'证据：{clean(a.get("evidence"))}']
+        lines += ['', f'> {trust}。审核后合并进 `{target}`，再删除本草稿。']
+        os.makedirs(ctx.draft_dir, exist_ok=True)
+        slug = re.sub(r'[\\/:*?"<>|\s]+', '_', title)[:40].strip('_') or 'draft'
+        fn = os.path.join(ctx.draft_dir, f'{now:%Y%m%d-%H%M%S}_{kind}_{slug}.md')
+        open(fn, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+        rel = os.path.relpath(fn, ctx.kb_dir).replace('\\', '/')
+        return E.done(f'已写入草稿 {rel}', {'path': rel, 'merge_into': target, 'trust': trust},
+                      ['告诉用户草稿位置，由人审核后合并进正式文档', '没复现过的结论保持「待验证」'],
+                      risk='low', evidence=[rel])
+
     @T(name='pangus_find_menu', title='查菜单编码与接口路径',
        description='按菜单名、菜单编码或路由片段查盘古菜单（菜单表由使用者从自己的环境导出，见 knowledge/menus/README.md）：返回 menu_code、页面路由；PDA 菜单再给出步骤机接口 url。'
                    '调 pangus_query / pangus_call_api / pangus_pda_flow 之前用它拿准确的表名和 menu。',
@@ -512,7 +613,8 @@ def register(srv, ctx):
                 'setup': setup_hooks.store.status('pangus', env=setup_hooks.P.env_overrides()),
                 'client_type': c['client_type'], 'mode': ctx.guard.mode, 'writes_allowed': allowed,
                 'writes_blocked_reason': why, 'write_allowed_gateways': ctx.guard.allowed,
-                'test_data_prefix': ctx.prefix}
+                'test_data_prefix': ctx.prefix, 'auto_confirm_test': ctx.guard.auto_test,
+                'kb_dir': ctx.kb_dir}
         ev = []
         if a.get('test_login'):
             P, _, _ = ctx.mods()
@@ -526,7 +628,10 @@ def register(srv, ctx):
                 return E.failed('登录失败', code='LOGIN', message=ctx.guard.scrub_text(str(e))[:200], data=data,
                                 next_steps=['检查网关地址（从 WEB 的 serviceConfig.js 读 baseUrl，不要猜端口）和账号；要修改就调用 pangus_setup 让用户在配置页里改',
                                             '网关偶发超时可稍后重试'])
-        return E.done(f'{ctx.env_label} · 模式 {ctx.guard.mode} · {"可写（需确认）" if allowed else "不可写"}', data,
+        how = '不可写'
+        if allowed:
+            how = '可写（测试数据免确认）' if ctx.guard.auto_test else '可写（需确认）'
+        return E.done(f'{ctx.env_label} · 模式 {ctx.guard.mode} · {how}', data,
                       evidence=ev)
 
     @T(name='pangus_query', title='查询业务表（只读）',
