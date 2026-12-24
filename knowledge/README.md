@@ -33,6 +33,27 @@ knowledge/
 | `menus_file` / `pda_routes_file` | `menus/menus.json` / `menus/pda_routes.json` | 菜单表、PDA 路由（可选） |
 | `kb_exclude_prefixes` | `[]` | 搜索时跳过的子目录，如 `["90 归档"]` |
 
+### 用环境变量指定知识库
+
+环境变量 `PANGUS_KB_DIR` 优先于 `kb_dir`（Claude 桌面扩展设置里的「知识库文件夹」就是它）。
+如果这个目录是「编号目录」布局，没在 `mcp_config.json` 里改过的子路径会自动换成下表右列：
+
+| 配置项 | 仓库布局（默认） | 编号目录布局 |
+|---|---|---|
+| `scenario_dir` / `scenario_exec_subdir` / `scenario_index` | `scenarios` / `exec` / `00_index.md` | `11 场景包` / `执行` / `00_场景包目录.md` |
+| `error_sources` | `errors/error_codes.md` | `03 实测经验/报错码手册.md` |
+| `misjudgment_sources` | `errors/misjudgments.md` | `03 实测经验/误判死结对照.md` |
+| `menus_file` | `menus/menus.json` | `07 路由与依赖/menus.json` |
+| `pda_routes_file` | `menus/pda_routes.json` | `../../60_工具/pangu/scripts/pda_routes.json` |
+| `draft_dir` | `_草稿` | `03 实测经验/_草稿` |
+
+判断依据：`<知识库>/11 场景包/00_场景包目录.md` 存在。
+
+### 草稿（待审核）
+
+`pangus_kb_draft` 把实测中的新报错、误判、做法写进 `<知识库>/_草稿/`（编号目录布局为 `03 实测经验/_草稿/`；配置项 `draft_dir`），一条一个文件。
+草稿不进 `pangus_search_kb` 的搜索；人工审核后把内容合并进 `merge_into` 指向的正式文档，再删除草稿。
+
 ## 写知识时的红线
 
 - 不写客户名称、真实单号、真实物料编码、人名、IP、账号、截图里的水印。统一用 `DEMO_`、`<组织编码>` 这类占位。
