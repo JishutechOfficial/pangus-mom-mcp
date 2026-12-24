@@ -153,9 +153,9 @@ def offline():
     c = Client(env, ['--config', cfg()])
     r = c.init()
     t('initialize 返回 serverInfo', r['result']['serverInfo']['name'] == 'pangus-mom', r)
-    t('版本号 1.0.0', r['result']['serverInfo']['version'] == '1.0.0', r['result']['serverInfo'])
+    t('版本号 1.1.0', r['result']['serverInfo']['version'] == '1.1.0', r['result']['serverInfo'])
     tools = {x['name']: x for x in c.rpc('tools/list')['result']['tools']}
-    t('工具数量 14', len(tools) == 14, list(tools))
+    t('工具数量 15', len(tools) == 15, list(tools))
     t('写工具标注 destructiveHint', all(tools[n]['annotations']['destructiveHint'] for n in
                                        ('pangus_call_api', 'pangus_pda_flow', 'pangus_run_scenario')))
     t('读工具标注 readOnlyHint', all(tools[n]['annotations']['readOnlyHint'] for n in
@@ -260,6 +260,57 @@ def offline():
     c.init()
     r = c.call('pangus_env_status', {})
     t('环境变量强制只读', r['data']['mode'] == 'readonly' and not r['data']['writes_allowed'], r['data'])
+    c.close()
+
+    # ---------- 测试环境免确认 ----------
+    c = Client(env, ['--config', cfg(auto_confirm_test=True, env_label='离线测试网关')])
+    c.init()
+    r = c.call('pangus_env_status', {})
+    t('免确认开关在状态里可见', r['data']['auto_confirm_test'] and '免确认' in r['summary'], r['summary'])
+    n0 = Fake.calls.count('test/fakeDoc/save')
+    r = c.call('pangus_call_api', args)
+    t('测试环境 + 前缀数据直接执行', r['status'] == 'done' and Fake.calls.count('test/fakeDoc/save') == n0 + 1, r)
+    r = c.call('pangus_call_api', {'path': 'test/fakeDoc/save', 'value': {'doc_code': 'X1'}})
+    t('没有前缀的数据仍要确认', r['status'] == 'needs_confirmation'
+      and '前缀' in r['data']['plan'].get('auto_confirm_skipped', ''), r)
+    r = c.call('pangus_call_api', {'path': 'bs/bsMoGeneral/delete', 'value': {'mo_code': 'DEMO_X'}})
+    t('免确认下删除类仍拒绝', r['status'] == 'refused' and r['risk'] == 'high', r['summary'])
+    c.close()
+    c = Client(env, ['--config', cfg(auto_confirm_test=True, env_label='离线培训网关')])
+    c.init()
+    r = c.call('pangus_call_api', args)
+    t('环境名不含「测试」仍要确认', r['status'] == 'needs_confirmation', r['summary'])
+    c.close()
+
+    # ---------- 知识库草稿 ----------
+    drafts = os.path.join(tmp, 'drafts')
+    c = Client(env, ['--config', cfg(draft_dir=drafts)])
+    c.init()
+    r = c.call('pangus_kb_draft', {'kind': 'error', 'title': 'DEMO0009 演示报错', 'error_text': 'DEMO0009：演示。',
+                                   'cause': '演示根因', 'fix': '演示处置', 'verified': True})
+    files = os.listdir(drafts) if os.path.isdir(drafts) else []
+    body = open(os.path.join(drafts, files[0]), encoding='utf-8').read() if files else ''
+    t('草稿写进待审核目录', r['ok'] and len(files) == 1 and '- 原文：`DEMO0009：演示。`' in body, r)
+    r = c.call('pangus_kb_draft', {'kind': 'misjudgment', 'title': '缺旧结论', 'cause': 'x', 'fix': 'y'})
+    t('误判草稿缺旧结论会提示', not r['ok'] and r['error']['code'] == 'ARG', r['summary'])
+    c.close()
+
+    # ---------- 编号目录布局 + PANGUS_KB_DIR ----------
+    nkb = os.path.join(tmp, 'kb_numbered')
+    os.makedirs(os.path.join(nkb, '11 场景包', '执行'))
+    os.makedirs(os.path.join(nkb, '03 实测经验'))
+    open(os.path.join(nkb, '11 场景包', '00_场景包目录.md'), 'w', encoding='utf-8').write(
+        '| 编号 | 场景 | 模块 | 行业 | 步骤数 | 备注 |\n|---|---|---|---|---|---|\n'
+        '| [SP-DEMO-09](SP-DEMO-09_编号布局示例.md) | 编号布局示例 | DEMO | 通用 | 1 | - |\n')
+    open(os.path.join(nkb, '11 场景包', 'SP-DEMO-09_编号布局示例.md'), 'w', encoding='utf-8').write('# 编号布局示例\n')
+    open(os.path.join(nkb, '03 实测经验', '报错码手册.md'), 'w', encoding='utf-8').write(
+        '### DEMO0099 编号布局报错\n- 原文：`DEMO0099：编号布局。`\n- 根因：演示\n- 处置：演示处置\n')
+    c = Client(dict(env, PANGUS_KB_DIR=nkb), ['--config', cfg()])
+    c.init()
+    r = c.call('pangus_list_scenarios', {})
+    t('PANGUS_KB_DIR + 编号布局读到场景包', [x['id'] for x in r['data']['scenarios']] == ['SP-DEMO-09'], r['summary'])
+    r = c.call('pangus_lookup_error', {'text': 'DEMO0099：编号布局。'})
+    t('编号布局读到报错码手册', r['data']['matches'] and r['data']['matches'][0]['fix'] == '演示处置', r)
     c.close()
 
     # ---------- 不在白名单 ----------

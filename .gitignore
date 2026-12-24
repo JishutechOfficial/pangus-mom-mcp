@@ -11,6 +11,9 @@ logs/
 knowledge/menus/menus.json
 knowledge/menus/pda_routes.json
 
+# 知识库草稿（pangus_kb_draft 写入，审核后合并进正式文档）
+knowledge/_草稿/
+
 # Python
 __pycache__/
 *.pyc

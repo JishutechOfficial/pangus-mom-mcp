@@ -7,6 +7,10 @@
   3. 路径和菜单编码都不在黑名单里（组织策略、用户角色权限这类全局开关）
   4. 风险为 high 的动作（删除、反审核、作废等）除非 allow_high_risk=true，一律拒绝
   5. 第一次调用只返回计划和 confirm_token；用相同参数带 token 再调一次才执行（一次性，限时）
+
+测试环境免确认（auto_confirm_test=true，由用户本人在配置向导里打开，默认关）：
+  前 1–4 步照常；另外同时满足下面全部条件时跳过第 5 步直接执行，任何一条不满足就退回逐次确认：
+  环境名称含「测试」或 test；风险为 low / medium（high 永远要确认）；每个写请求的参数里都带测试数据前缀。
 """
 import datetime
 import hashlib
@@ -52,6 +56,8 @@ class Guard:
         self.high_words = [w.lower() for w in cfg.get('high_risk_path_keywords', [])]
         self.medium_words = [w.lower() for w in cfg.get('medium_risk_path_keywords', [])]
         self.allow_high = bool(cfg.get('allow_high_risk', False))
+        self.auto_test = str(cfg.get('auto_confirm_test', False)).strip().lower() in ('1', 'true', 'yes', 'on')
+        self.prefix = (cfg.get('test_data_prefix') or '').strip()
         self.ttl = int(cfg.get('confirm_ttl_seconds', 600))
         self.log_dir = log_dir
         self._pending = {}
@@ -98,6 +104,23 @@ class Guard:
             return False, risk, f'{path} 属于高风险动作（删除/反审核/作废/关闭类），默认关闭', \
                 ['改为新建测试单据承载验证（规则：不改已有单据）', '确需执行时由用户在界面人工操作']
         return True, risk, '', []
+
+    # ---------- 测试环境免确认 ----------
+    def auto_approve(self, env_label, risk, payloads):
+        """返回 (是否免确认, 不免确认的原因)。只在 check_write 全部放行之后调用。"""
+        if self.mode != 'confirm' or not self.auto_test:
+            return False, '未开启测试环境免确认'
+        label = (env_label or '').lower()
+        if '测试' not in label and 'test' not in label:
+            return False, f'环境名称「{env_label}」不含「测试」，按逐次确认处理'
+        if risk not in ('low', 'medium'):
+            return False, '高风险动作永远需要确认'
+        if not self.prefix:
+            return False, '没有设置测试数据前缀，按逐次确认处理'
+        for p in payloads:
+            if self.prefix not in json.dumps(p or {}, ensure_ascii=False):
+                return False, f'写入参数里没有测试数据前缀 {self.prefix}，按逐次确认处理'
+        return True, ''
 
     # ---------- 确认令牌 ----------
     @staticmethod

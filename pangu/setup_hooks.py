@@ -7,7 +7,7 @@ from jishu_setup import spec, store, web
 from . import client as P
 
 PRODUCT = 'pangus'
-SECURITY_KEYS = ('env_label', 'mode', 'write_allowed_gateways', 'test_data_prefix')
+SECURITY_KEYS = ('env_label', 'mode', 'write_allowed_gateways', 'test_data_prefix', 'auto_confirm_test')
 
 
 def apply_security(cfg):
@@ -20,6 +20,7 @@ def apply_security(cfg):
             out[k] = v
     if vals.get('mode') == 'readonly':
         out['write_allowed_gateways'] = []
+        out['auto_confirm_test'] = False
     return out
 
 

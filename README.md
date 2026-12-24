@@ -4,7 +4,7 @@
 
 > 非官方项目，与盘古 MOM 原厂无隶属关系，见 [NOTICE.md](NOTICE.md)。只建议在**培训 / 测试环境**使用写入能力。
 
-当前版本：**v1.0.0**（MVP，变更见 [CHANGELOG.md](CHANGELOG.md)）
+当前版本：**v1.1.0**（变更见 [CHANGELOG.md](CHANGELOG.md)）
 
 ## 为什么做这个
 
@@ -17,8 +17,8 @@
 ## 特点
 
 - 零依赖：只要 Python 3.8+，不用装 `mcp` 包，离线、内网、客户电脑都能跑。
-- 14 个工具（含配置向导 pangus_setup），统一返回 `ok / status / summary / data / error{code,message,cause,fix,ref} / next_steps / risk / evidence / meta`，任何模型读这几个字段就知道下一步。
-- 自带离线评测：本机假网关 + 真实 stdio 协议，46 项契约测试，不连任何系统。
+- 15 个工具（含配置向导 pangus_setup、知识库草稿 pangus_kb_draft），统一返回 `ok / status / summary / data / error{code,message,cause,fix,ref} / next_steps / risk / evidence / meta`，任何模型读这几个字段就知道下一步。
+- 自带离线评测：本机假网关 + 真实 stdio 协议，55 项契约测试，不连任何系统。
 
 ## 工具一览
 
@@ -41,7 +41,7 @@
 ```powershell
 git clone https://github.com/JishutechOfficial/pangus-mom-mcp.git
 cd pangus-mom-mcp
-python -X utf8 evals/run_evals.py --offline     # 先跑离线自测，应显示 46/46 通过
+python -X utf8 evals/run_evals.py --offline     # 先跑离线自测，应显示 55/55 通过
 ```
 
 连真实环境（只做你自己有权访问的培训/测试环境）：
@@ -62,7 +62,7 @@ python -X utf8 evals/run_evals.py --offline     # 先跑离线自测，应显示
 
 完整说明见 **[docs/INSTALL.md](docs/INSTALL.md)**：中美用户量前 5 的 AI 平台（豆包、千问、DeepSeek、腾讯元宝、Kimi；ChatGPT、Gemini、Meta AI、Claude、Microsoft Copilot）逐个写明能否接入、在哪里配置、怎么写；不支持的给出替代方式。另有开发者工具（Claude Code、Cursor、VS Code、Windsurf、Gemini CLI、Trae、通义灵码、Dify、扣子）和通用客户端（Cherry Studio、Chatbox）。
 
-v1.0.0 只支持本机 stdio 接入。所有平台填的都是同一条命令：
+本机接入用 stdio，所有平台填的都是同一条命令：
 
 ```json
 {
@@ -81,7 +81,7 @@ Claude Code 一行搞定：
 claude mcp add pangus-mom -- python -X utf8 "C:\DEMO\pangus-mom-mcp\server.py"
 ```
 
-**远程使用**：除本机 stdio 外也可以用 HTTP 方式运行（`--http`），部署到能访问盘古网关的机器上，手机、网页版 Claude 也能连。见 **[docs/REMOTE.md](docs/REMOTE.md)**。
+**远程使用（v1.1.0 起）**：除本机 stdio 外也可以用 HTTP 方式运行（`--http`），部署到能访问盘古网关的机器上，手机、网页版 Claude 也能连。见 **[docs/REMOTE.md](docs/REMOTE.md)**。
 
 ## 安全模型
 
@@ -125,7 +125,7 @@ python -X utf8 evals/run_evals.py --live --var org=<组织编码>
 pangus-mom-mcp/
   server.py                 入口
   deliveryos_mcp/           产品无关内核：stdio 协议、统一返回、安全闸门与审计
-  pangu/                    盘古产品包：接口客户端、PDA 步骤机、场景执行器、14 个工具
+  pangu/                    盘古产品包：接口客户端、PDA 步骤机、场景执行器、15 个工具
   knowledge/                知识库：场景包、报错码手册、误判对照、菜单表（模板 + 演示示例）
   evals/                    评测器与用例
   docs/CONTRACT.md          产品线 MCP 约定（想给别的系统做同构 MCP 看这里）
@@ -135,14 +135,14 @@ pangus-mom-mcp/
 
 ## 路线图
 
-**当前版本 v1.0.0 已包含**：14 个工具；安全闸门（只读 / 确认模式、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 46 项；中美主流平台接入文档。
+**当前版本 v1.1.0 已包含**：15 个工具（含配置向导 `pangus_setup`、知识库草稿 `pangus_kb_draft`）；安全闸门（只读 / 确认模式、可选的测试环境免确认、环境白名单、黑名单、风险分级、一次性确认令牌）；统一返回格式与审计日志；stdio 与 HTTP 两种接入方式（HTTP 未在第三方平台实测）；场景包、执行规格和评测用例模板及 DEMO 示例；离线评测 55 项；中美主流平台接入文档。
 
 **后续规划（不承诺版本号）**：
 
 - 在测试环境实跑写类用例
 - 首批社区场景包：收料、建单投产、上料、报工、入库
 - 质检、SMT、注塑、机加场景包
-- HTTP 传输，给 ChatGPT、Gemini、Dify、扣子等只支持远程连接的平台用
+- HTTP 传输：基础版已随 v1.1.0 发布（见 docs/REMOTE.md）；后续补离线评测、在 ChatGPT、Gemini、Dify、扣子等平台实测，多人使用时改为按人登录（OAuth）
 - 同一套内核接第二个 ERP / MES 产品包
 
 版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)：兼容的修复和补充只升小版本，不兼容的变更才升主版本号。服务的 `serverInfo.version` 与 README、CHANGELOG 保持一致。
